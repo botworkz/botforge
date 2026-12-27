@@ -195,11 +195,10 @@ async fn connect_async(
     ssh: &SshOptions,
     connect_timeout: Duration,
 ) -> Result<Handle<AcceptAllKeys>> {
-    let config = Arc::new(Config {
-        // No inactivity timeout — individual operations impose their own timeouts.
-        inactivity_timeout: None,
-        ..<_>::default()
-    });
+    let mut config = Config::default();
+    // No inactivity timeout — individual operations impose their own timeouts.
+    config.inactivity_timeout = None;
+    let config = Arc::new(config);
 
     let addr = format!("{}:{}", ssh.host, ssh.port);
     let connect_fut = client::connect(Arc::clone(&config), addr.as_str(), AcceptAllKeys);
