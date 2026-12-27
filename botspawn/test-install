@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# test-install FILE...: whether install.sh finds and installs botspawn from a release with these files.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+mkdir -p "${work}/home" "${work}/bin" "${work}/api/repos/botworkz/botforge/releases"
+
+# As GitHub's API says it, but with files for URLs.
+python3 - "$@" > "${work}/api/repos/botworkz/botforge/releases/latest" <<'PY'
+import json
+import pathlib
+import sys
+
+files = [pathlib.Path(f).resolve(strict=True) for f in sys.argv[1:]]
+print(json.dumps({"assets": [{"name": f.name, "browser_download_url": f.as_uri()} for f in files]}))
+PY
+
+install() {
+  env -u XDG_BIN_HOME -u BOTSPAWN_VERSION HOME="${work}/home" SHELL=/bin/bash \
+    BOTSPAWN_API="file://${work}/api" PATH="${work}/bin:${PATH}" bash "${here}/install.sh"
+}
+
+install
+grep -qF "${work}/home/.local/bin" "${work}/home/.bashrc"
+
+# With no workspace it goes no further than to say so, which shows that it runs here.
+said="$(cd "${work}" && "${work}/home/.local/bin/botspawn" 2>&1)" && exit 1
+grep -F "not inside a botforge workspace" <<< "${said}"
+
+# Another machine is told so.
+# shellcheck disable=SC2016  # It is the stand-in's to expand.
+printf '#!/bin/sh\n[ "$1" = -m ] && echo arm64 || echo Darwin\n' > "${work}/bin/uname"
+chmod +x "${work}/bin/uname"
+said="$(install)" && exit 1
+grep -F "only for Linux on x86_64, and this is Darwin arm64" <<< "${said}"
+echo "botspawn installs from these files"

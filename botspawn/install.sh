@@ -2,6 +2,8 @@
 set -euo pipefail
 
 REPO="botworkz/botforge"
+API="${BOTSPAWN_API:-https://api.github.com}"
+TARGET="linux-x86_64"
 BIN_NAME="botspawn"
 BIN_DIR="${XDG_BIN_HOME:-${HOME}/.local/bin}"
 INSTALL_PATH="${BIN_DIR}/${BIN_NAME}"
@@ -17,26 +19,13 @@ record_change() {
   CHANGES+=("$*")
 }
 
-detect_os() {
-  case "$(uname -s)" in
-    Linux) echo "linux" ;;
-    Darwin) echo "darwin" ;;
-    *)
-      note "Unsupported OS: $(uname -s)"
-      exit 1
-      ;;
-  esac
-}
-
-detect_arch() {
-  case "$(uname -m)" in
-    x86_64|amd64) echo "x86_64" ;;
-    aarch64|arm64) echo "aarch64" ;;
-    *)
-      note "Unsupported architecture: $(uname -m)"
-      exit 1
-      ;;
-  esac
+check_platform() {
+  local platform
+  platform="$(uname -s) $(uname -m)"
+  if [[ "${platform}" != "Linux x86_64" ]]; then
+    note "botspawn and the botforge image that it starts are only for Linux on x86_64, and this is ${platform}."
+    exit 1
+  fi
 }
 
 resolve_release_json() {
@@ -47,7 +36,7 @@ resolve_release_json() {
 select_asset_url() {
   local release_json="${1}"
   local target="${2}"
-  python - "$release_json" "$target" <<'PY'
+  python3 - "$release_json" "$target" <<'PY'
 import json
 import pathlib
 import sys
@@ -99,19 +88,18 @@ install_path_block() {
 }
 
 main() {
-  local os arch target version endpoint tag release_json_file asset_info asset_name asset_url archive tmpdir extracted
-  os="$(detect_os)"
-  arch="$(detect_arch)"
-  target="${os}-${arch}"
+  local version endpoint tag release_json_file asset_info asset_name asset_url archive extracted
+  check_platform
   version="${BOTSPAWN_VERSION:-latest}"
 
   if [[ "${version}" == "latest" ]]; then
-    endpoint="https://api.github.com/repos/${REPO}/releases/latest"
+    endpoint="${API}/repos/${REPO}/releases/latest"
   else
     tag="${version#v}"
-    endpoint="https://api.github.com/repos/${REPO}/releases/tags/v${tag}"
+    endpoint="${API}/repos/${REPO}/releases/tags/v${tag}"
   fi
 
+  # Not local: it is removed after main has ended.
   tmpdir="$(mktemp -d)"
   trap 'rm -rf "${tmpdir}"' EXIT
 
@@ -123,10 +111,10 @@ main() {
     exit 1
   }
 
-  asset_info="$(select_asset_url "${release_json_file}" "${target}")"
+  asset_info="$(select_asset_url "${release_json_file}" "${TARGET}")"
   if [[ -z "${asset_info}" ]]; then
-    note "No release artifact found for ${target}."
-    note "Expected one of: botspawn-${target}.tar.gz, .tgz, or raw binary."
+    note "No release artifact found for ${TARGET}."
+    note "Expected one of: botspawn-${TARGET}.tar.gz, .tgz, or raw binary."
     note "Fallback: install from source manually:"
     note "  cargo install --locked --git https://github.com/${REPO}.git ${BIN_NAME}"
     exit 1
@@ -174,7 +162,7 @@ main() {
     done
   fi
 
-  note "Done. Run '${BIN_NAME} --help' to verify."
+  note "Done. In a repository with a botforge.yaml, '${BIN_NAME} --help' says what botforge does."
 }
 
 main "$@"
