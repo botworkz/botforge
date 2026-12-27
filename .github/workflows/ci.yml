@@ -1,4 +1,13 @@
 # CI orchestrator for botworkz/botforge.
+#
+# Release flow:
+# - Keep VERSION at a pre-release value during development (e.g. 0.8.0-dev).
+# - To cut a release, update VERSION to MAJOR.MINOR.PATCH (no suffix) and merge to main.
+# - publish pushes ghcr.io/botworkz/botforge/botforge:${VERSION} and :latest, the
+#   image with botforge and its plugins, and creates a GitHub Release for
+#   v${VERSION} with the botforge binary attached.
+# - After it, update VERSION to the next -dev value. While a released VERSION is
+#   still on main, publish warns and does nothing.
 name: CI
 
 on:
@@ -11,6 +20,7 @@ on:
     - .dockerignore
     - Makefile
     - tarpaulin.toml
+    - VERSION
     - '**/Cargo.toml'
     - Cargo.lock
     - botspawn/**
@@ -26,6 +36,7 @@ on:
     - .dockerignore
     - Makefile
     - tarpaulin.toml
+    - VERSION
     - '**/Cargo.toml'
     - Cargo.lock
     - botspawn/**
@@ -140,3 +151,107 @@ jobs:
       compressor: ${{ matrix.variant.compressor }}
       compressor_opts: ${{ matrix.variant.compressor_opts }}
       name: ${{ matrix.variant.name }}
+
+  publish:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs:
+    - crate
+    - botforge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+    - name: Read VERSION
+      id: version
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        raw="$(tr -d '[:space:]' < VERSION)"
+        echo "version=${raw}" >> "$GITHUB_OUTPUT"
+        if [[ "${raw}" == *-* ]]; then
+          echo "is_release=false" >> "$GITHUB_OUTPUT"
+          echo "VERSION=${raw} contains a pre-release suffix — skipping publish."
+          exit 0
+        fi
+        tag="v${raw}"
+        # `gh release view` exits 0 if the release exists, non-zero otherwise.
+        # When VERSION is non-dev but a release for the tag already exists, the
+        # publish path would silently overwrite the container tag
+        # ghcr.io/botworkz/botforge/botforge:${raw} and re-upload the binary
+        # to the existing GitHub Release — all built from a different commit.
+        # Refuse to do that: warn loudly and treat this run as a no-op.
+        # Recovery is to bump VERSION (either to the next -dev for ongoing
+        # development, or to the next MAJOR.MINOR.PATCH if you actually meant
+        # to cut a new release).
+        if gh release view "${tag}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+          echo "is_release=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::VERSION=${raw} is non-dev but release ${tag} already exists — " \
+               "refusing to republish (would overwrite ghcr.io/botworkz/botforge/botforge:${raw} " \
+               "and re-upload release assets from a different commit). Bump VERSION and re-run."
+        else
+          echo "is_release=true" >> "$GITHUB_OUTPUT"
+          echo "VERSION=${raw} is a clean semver and ${tag} does not exist — proceeding with publish."
+        fi
+
+    - name: Log in to GHCR
+      if: steps.version.outputs.is_release == 'true'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Authenticate buildah to GHCR
+      if: steps.version.outputs.is_release == 'true'
+      run: |
+        echo "${{ secrets.GITHUB_TOKEN }}" | \
+          buildah login ghcr.io \
+            --username "${{ github.actor }}" \
+            --password-stdin
+
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      if: steps.version.outputs.is_release == 'true'
+      with:
+        pattern: '*-binary'
+        path: .ci-artifacts
+
+    - name: Publish container images
+      if: steps.version.outputs.is_release == 'true'
+      uses: envoyproxy/toolshed/actions/oci/collector@b553367cd7c0a55e131eaff846d3c4975dc2ec9c
+      with:
+        artifacts-pattern: oci-amd64-*
+        manifest-config: |
+          {"manifests": [
+            {"name": "botforge",
+             "tag": "${{ steps.version.outputs.version }}",
+             "registry": "ghcr.io/botworkz/botforge",
+             "architectures": ["amd64"],
+             "artifact-pattern": "oci-{arch}-{name}.tar",
+             "additional-tags": ["latest"]}
+            ]}
+
+    - name: Collect release files
+      if: steps.version.outputs.is_release == 'true'
+      id: release_files
+      run: |
+        set -euo pipefail
+        {
+          echo 'files<<EOF'
+          find .ci-artifacts -mindepth 2 -maxdepth 2 -type f | sort
+          echo 'EOF'
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Create GitHub Release and upload binaries
+      if: steps.version.outputs.is_release == 'true'
+      uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
+      with:
+        tag_name: v${{ steps.version.outputs.version }}
+        name: v${{ steps.version.outputs.version }}
+        target_commitish: ${{ github.sha }}
+        fail_on_unmatched_files: true
+        files: ${{ steps.release_files.outputs.files }}
