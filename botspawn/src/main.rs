@@ -18,7 +18,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 const MARKER_FILE: &str = "botforge.yaml";
 const VERSION_FILE: &str = ".botforgeversion";
 const KVM_DEVICE: &str = "/dev/kvm";
-const DEFAULT_IMAGE: &str = "ghcr.io/botworkz/tools/botforge";
+const DEFAULT_IMAGE: &str = "ghcr.io/botworkz/botforge/botforge";
 
 #[tokio::main]
 async fn main() {
@@ -448,14 +448,14 @@ mod tests {
 
     #[test]
     fn pin_digest_image_removes_tag_when_digest_present() {
-        let image = pin_digest_image("ghcr.io/botworkz/tools/botforge:v1.2.3@sha256:abcd");
-        assert_eq!(image, "ghcr.io/botworkz/tools/botforge@sha256:abcd");
+        let image = pin_digest_image("ghcr.io/botworkz/botforge/botforge:v1.2.3@sha256:abcd");
+        assert_eq!(image, "ghcr.io/botworkz/botforge/botforge@sha256:abcd");
     }
 
     #[test]
     fn pin_digest_image_keeps_tag_only_form() {
-        let image = pin_digest_image("ghcr.io/botworkz/tools/botforge:v1.2.3");
-        assert_eq!(image, "ghcr.io/botworkz/tools/botforge:v1.2.3");
+        let image = pin_digest_image("ghcr.io/botworkz/botforge/botforge:v1.2.3");
+        assert_eq!(image, "ghcr.io/botworkz/botforge/botforge:v1.2.3");
     }
 
     #[test]

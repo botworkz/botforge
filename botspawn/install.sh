@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="botworkz/tools"
+REPO="botworkz/botforge"
 BIN_NAME="botspawn"
 BIN_DIR="${XDG_BIN_HOME:-${HOME}/.local/bin}"
 INSTALL_PATH="${BIN_DIR}/${BIN_NAME}"

@@ -4,10 +4,10 @@
 
 ## Container image
 
-**Published image:** `ghcr.io/botworkz/tools/botforge`
+**Published image:** `ghcr.io/botworkz/botforge/botforge`
 
 ```sh
-docker pull ghcr.io/botworkz/tools/botforge:latest
+docker pull ghcr.io/botworkz/botforge/botforge:latest
 ```
 
 botforge is distributed as a **batteries-included** image: the QEMU toolchain
@@ -24,7 +24,7 @@ repository:
 docker run --rm \
   --device /dev/kvm \
   -v "$PWD:/work" -w /work \
-  ghcr.io/botworkz/tools/botforge:latest \
+  ghcr.io/botworkz/botforge/botforge:latest \
   --help
 ```
 
