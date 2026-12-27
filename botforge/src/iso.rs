@@ -2,14 +2,15 @@ use anyhow::{bail, Context, Result};
 use hadris_iso::joliet::JolietLevel;
 use hadris_iso::read::PathSeparator;
 use hadris_iso::rrip::RripOptions;
-use hadris_iso::write::options::{BaseIsoLevel, CreationFeatures, FormatOptions};
-use hadris_iso::write::{InputFiles, IsoImageWriter};
+use hadris_iso::write::options::{BaseIsoLevel, CreationFeatures, IsoFormatOptions};
+use hadris_iso::write::{File, InputFiles, IsoImageWriter};
 #[cfg(test)]
 use serde::{Deserialize, Serialize};
 use serde_yaml::Value;
 use std::io::Read;
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::util::unique_suffix;
 
@@ -237,11 +238,39 @@ pub(crate) fn build_iso(src_dir: &Path, out: &Path, volume_id: &str) -> Result<(
     Ok(())
 }
 
-fn build_iso_to_path(src_dir: &Path, out: &Path, volume_id: &str) -> Result<()> {
-    let input_files = InputFiles::from_fs(src_dir, PathSeparator::ForwardSlash)
-        .with_context(|| format!("cannot read source directory: {}", src_dir.display()))?;
+/// What `dir` holds, with links followed and without anybody's owner or mode, so that an image
+/// has root's files, readable by all, whoever makes it. `InputTree::from_fs` keeps all three.
+fn read_files(dir: &Path) -> Result<Vec<File>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .with_context(|| format!("not a UTF-8 name: {}", path.display()))?;
+        let name = Arc::new(name.to_string());
+        if path.is_file() {
+            let contents =
+                std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
+            files.push(File::File { name, contents });
+        } else if path.is_dir() {
+            let children = read_files(&path)?;
+            files.push(File::Directory { name, children });
+        }
+    }
+    files.sort_by_key(|file| file.name().to_ascii_lowercase());
+    Ok(files)
+}
 
-    let options = FormatOptions {
+fn build_iso_to_path(src_dir: &Path, out: &Path, volume_id: &str) -> Result<()> {
+    let files = read_files(src_dir)
+        .with_context(|| format!("cannot read source directory: {}", src_dir.display()))?;
+    let input_files = InputFiles {
+        path_separator: PathSeparator::ForwardSlash,
+        files,
+    };
+
+    let options = IsoFormatOptions {
         volume_name: volume_id.to_string(),
         system_id: None,
         volume_set_id: None,
@@ -275,13 +304,13 @@ fn build_iso_to_path(src_dir: &Path, out: &Path, volume_id: &str) -> Result<()> 
         .with_context(|| format!("cannot create output file: {}", out.display()))?;
 
     if estimated > 0 {
-        file.seek(std::io::SeekFrom::Start(estimated as u64 - 1))
+        file.seek(std::io::SeekFrom::Start(estimated - 1))
             .and_then(|_| file.write_all(&[0u8]))
             .and_then(|_| file.seek(std::io::SeekFrom::Start(0)))
             .with_context(|| format!("cannot pre-allocate output file: {}", out.display()))?;
     }
 
-    IsoImageWriter::format_new(&mut file, input_files, options)
+    IsoImageWriter::create(&mut file, input_files, options)
         .with_context(|| format!("ISO build failed writing to {}", out.display()))?;
 
     Ok(())
@@ -945,6 +974,36 @@ mod tests {
             Some("botwork-payload"),
             "custom volume label must be preserved in Joliet SVD"
         );
+    }
+
+    #[test]
+    fn build_iso_follows_links_and_gives_files_to_root() {
+        use hadris_iso::read::IsoImage;
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let src = TempDir::new().unwrap();
+        let out = TempDir::new().unwrap();
+        let file = src.path().join("file");
+        std::fs::write(&file, b"held").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        symlink("file", src.path().join("link")).unwrap();
+        let iso = out.path().join("out.iso");
+        build_iso(src.path(), &iso, "test").unwrap();
+
+        let image = IsoImage::open(std::fs::File::open(&iso).unwrap()).unwrap();
+        let mut seen = Vec::new();
+        for entry in image.root_dir().iter(&image).entries() {
+            let entry = entry.unwrap();
+            if entry.is_special() {
+                continue;
+            }
+            assert_eq!(image.read_file(&entry).unwrap(), b"held");
+            let px = entry.rrip.as_ref().unwrap().posix_attributes.unwrap();
+            let owner = (px.file_uid.read(), px.file_gid.read());
+            assert_eq!((px.file_mode.read(), owner), (0o100644, (0, 0)));
+            seen.push(entry.display_name().into_owned());
+        }
+        assert_eq!(seen, ["file", "link"]);
     }
 
     /// Open the produced ISO and return the Joliet SVD volume identifier,
