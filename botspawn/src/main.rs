@@ -4,7 +4,9 @@ use anyhow::{anyhow, bail, Context, Result};
 use bollard::container::{AttachContainerResults, LogOutput};
 use bollard::errors::Error as BollardError;
 use bollard::models::{ContainerCreateBody, DeviceMapping, HostConfig};
-use bollard::query_parameters::{AttachContainerOptionsBuilder, CreateImageOptionsBuilder};
+use bollard::query_parameters::{
+    AttachContainerOptionsBuilder, CreateImageOptionsBuilder, InspectImageOptions,
+};
 use bollard::Docker;
 use futures_util::stream::TryStreamExt;
 use nix::unistd::{Gid, Group, Uid};
@@ -234,7 +236,11 @@ fn preflight_kvm() -> Result<()> {
 }
 
 async fn ensure_image_present(docker: &Docker, image: &str, verbose: bool) -> Result<()> {
-    if docker.inspect_image(image).await.is_ok() {
+    if docker
+        .inspect_image(image, None::<InspectImageOptions>)
+        .await
+        .is_ok()
+    {
         return Ok(());
     }
 
