@@ -1,4 +1,4 @@
-# CI orchestrator for botworkz/tools.
+# CI orchestrator for botworkz/botforge.
 name: Botforge acceptance
 
 on:

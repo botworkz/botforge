@@ -4,19 +4,8 @@ ARG BINARY_SOURCE=source
 FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS builder
 
 WORKDIR /build
-
-COPY Cargo.toml Cargo.lock ./
-COPY shasset/Cargo.toml shasset/Cargo.toml
-COPY botforge/Cargo.toml botforge/Cargo.toml
-COPY botspawn/Cargo.toml botspawn/Cargo.toml
-RUN mkdir -p botspawn/src \
-    && echo 'fn main(){}' > botspawn/src/main.rs \
-    && cargo build -p botspawn --release --locked \
-    && rm -rf botspawn/src
-
-COPY botspawn/src botspawn/src
-RUN touch botspawn/src/main.rs \
-    && cargo build -p botspawn --release --locked
+COPY . .
+RUN cargo build -p botspawn --release --locked
 
 # ── Stage 2: source binary ────────────────────────────────────────────────────
 FROM scratch AS source

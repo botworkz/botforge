@@ -27,7 +27,7 @@ russh-sftp = "2.3.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
-shasset = { path = "../shasset" }
+shasset = { git = "https://github.com/botworkz/tools", tag = "v0.7.16" }
 time = { version = "0.3", features = ["formatting"] }
 object_store = { version = "0.14.1", features = ["aws"] }
 tokio = { version = "1", features = ["fs", "rt", "net", "io-util", "time"] }

@@ -4,24 +4,8 @@ ARG BINARY_SOURCE=source
 FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS builder
 
 WORKDIR /build
-
-# Cache workspace dependency compilation separately from source changes.
-# All member Cargo.toml files are needed so cargo can resolve the workspace.
-COPY Cargo.toml Cargo.lock ./
-COPY shasset/Cargo.toml shasset/Cargo.toml
-COPY botforge/Cargo.toml botforge/Cargo.toml
-RUN mkdir -p shasset/src botforge/src \
-    && echo '' > shasset/src/lib.rs \
-    && echo 'fn main(){}' > shasset/src/main.rs \
-    && echo 'fn main(){}' > botforge/src/main.rs \
-    && cargo build -p botforge --release --locked \
-    && rm -rf shasset/src botforge/src
-
-# Build the real binary.
-COPY shasset/src shasset/src
-COPY botforge/src botforge/src
-RUN touch shasset/src/lib.rs shasset/src/main.rs botforge/src/main.rs \
-    && cargo build -p botforge --release --locked
+COPY . .
+RUN cargo build -p botforge --release --locked
 
 # ── Stage 2: source binary ────────────────────────────────────────────────────
 FROM scratch AS source
