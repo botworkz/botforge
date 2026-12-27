@@ -6,6 +6,10 @@ on:
       crate:
         required: true
         type: string
+      # Whether it has a Dockerfile, whose image and binary a release takes.
+      image:
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -176,6 +180,7 @@ jobs:
           cargo test -p botforge --locked -- native_compress_qemu_img_check
 
     - name: Install hadolint
+      if: inputs.image
       run: |
         set -euo pipefail
         HADOLINT_VERSION=v2.12.0
@@ -187,14 +192,17 @@ jobs:
         hadolint --version
 
     - name: Lint Dockerfile
+      if: inputs.image
       run: hadolint --failure-threshold error "$DOCKERFILE"
 
     - name: Stage prebuilt binary
+      if: inputs.image
       run: |
         set -euo pipefail
         install -D -m 0755 "target/release/$CRATE" ".ci-prebuilt/$CRATE/$CRATE"
 
     - name: Build runtime image
+      if: inputs.image
       run: |
         set -euo pipefail
         docker buildx build \
@@ -206,6 +214,7 @@ jobs:
           .
 
     - name: Smoke test image
+      if: inputs.image
       run: |
         set -euo pipefail
         # Verify the entrypoint runs and exits cleanly on --help
@@ -325,6 +334,7 @@ jobs:
         fi
 
     - name: Collect OCI image as tarball
+      if: inputs.image
       run: |
         set -euo pipefail
         # Export the smoke-tested image in OCI archive format so the publish job
@@ -334,12 +344,14 @@ jobs:
           oci-archive:oci-amd64-$CRATE.tar
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      if: inputs.image
       with:
         name: oci-amd64-${{ inputs.crate }}
         path: oci-amd64-${{ inputs.crate }}.tar
         if-no-files-found: error
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      if: inputs.image
       with:
         name: ${{ inputs.crate }}-binary
         path: target/release/${{ inputs.crate }}

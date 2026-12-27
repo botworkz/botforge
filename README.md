@@ -5,9 +5,14 @@ Build, boot and test VM images on one machine.
 - **[`botforge/`](./botforge)**: the CLI, and the container image that has QEMU and all else it needs.
 - **[`botforge-plugin-host/`](./botforge-plugin-host)** and **[`botforge-plugins/`](./botforge-plugins)**: how it loads
   plugins, and those that come with it: `docker`, `github` and `pigz`.
+- **[`botforge-contract/`](./botforge-contract)**: a library, not a program, that the API, the job program and the
+  client of a builder share. The builder runs `botforge build` and `botforge test` as jobs in a Kubernetes cluster;
+  [CONTRACT.md](./botforge-contract/CONTRACT.md) says how.
+- **[`botforge-job/`](./botforge-job)**: the job program, which runs botforge in a job's pod. It and the library are of no
+  use by themselves yet: the API that starts the jobs isn't here so far.
 - **[`botspawn/`](./botspawn)**: starts botforge's container in the current repository.
 
-All of it was in [botworkz/tools](https://github.com/botworkz/tools) up to v0.7.16.
+botforge, its plugins and botspawn were in [botworkz/tools](https://github.com/botworkz/tools) up to v0.7.16.
 
 ## botspawn
 

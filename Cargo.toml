@@ -1,5 +1,5 @@
 [workspace]
-members = ["botforge", "botspawn", "botforge-plugin-host", "botforge-plugins/pigz", "botforge-plugins/docker", "botforge-plugins/github", "botforge-plugins/test/fixture/hello", "botforge-plugins/test/fixture/hello-badabi"]
+members = ["botforge", "botforge-contract", "botforge-job", "botspawn", "botforge-plugin-host", "botforge-plugins/pigz", "botforge-plugins/docker", "botforge-plugins/github", "botforge-plugins/test/fixture/hello", "botforge-plugins/test/fixture/hello-badabi"]
 resolver = "2"
 
 # Workspace-wide lint policy. Inherited by every member crate via

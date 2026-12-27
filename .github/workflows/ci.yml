@@ -25,6 +25,8 @@ on:
     - Cargo.lock
     - botspawn/**
     - botforge/**
+    - botforge-contract/**
+    - botforge-job/**
     - botforge-plugin-host/**
     - botforge-plugins/**
   pull_request:
@@ -41,6 +43,8 @@ on:
     - Cargo.lock
     - botspawn/**
     - botforge/**
+    - botforge-contract/**
+    - botforge-job/**
     - botforge-plugin-host/**
     - botforge-plugins/**
   workflow_dispatch:
@@ -57,11 +61,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate:
-        - botforge
+        include:
+        - crate: botforge
+          image: true
+        - crate: botforge-contract
+          image: false
+        - crate: botforge-job
+          image: false
     uses: ./.github/workflows/_crate.yml
     with:
       crate: ${{ matrix.crate }}
+      image: ${{ matrix.image }}
 
   udeps:
     runs-on: ubuntu-latest

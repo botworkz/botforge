@@ -309,6 +309,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "botforge-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "botforge-docker-plugin"
 version = "0.1.0"
 dependencies = [
@@ -339,6 +347,16 @@ name = "botforge-hello-plugin"
 version = "0.1.0"
 dependencies = [
  "botforge-plugin-host",
+]
+
+[[package]]
+name = "botforge-job"
+version = "0.1.0"
+dependencies = [
+ "botforge-contract",
+ "nix 0.32.0",
+ "serde_json",
+ "signal-hook",
 ]
 
 [[package]]

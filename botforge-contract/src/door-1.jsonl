@@ -1,0 +1,11 @@
+{"v":1,"req":{"op":"queue","repo":"r","commit":"0123456789012345678901234567890123456789","request":"a","kind":"build","target":"t","cpu_milli":null,"memory":null,"disk":null,"timeout_secs":null}}
+{"v":1,"req":{"op":"queue","repo":"r","commit":"0123456789012345678901234567890123456789","request":"b","kind":"test","target":"t","uses":[{"job":7}],"name":"unit tests","issue":"#12","cpu_milli":2000,"memory":1,"disk":2,"timeout_secs":3}}
+{"v":1,"req":{"op":"status","id":7}}
+{"v":1,"req":{"op":"cancel","id":7}}
+{"v":1,"req":{"op":"list"}}
+{"v":1,"req":{"op":"capacity"}}
+{"v":1,"req":{"op":"log","id":7,"from":1,"lines":2,"search":"x"}}
+{"v":1,"req":{"op":"wait","id":7}}
+{"v":1,"req":{"op":"made","id":7}}
+{"v":1,"req":{"op":"fetch","id":7,"path":"a/b"}}
+{"v":1,"req":{"op":"drop","id":7}}
