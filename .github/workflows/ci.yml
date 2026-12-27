@@ -152,11 +152,42 @@ jobs:
       compressor_opts: ${{ matrix.variant.compressor_opts }}
       name: ${{ matrix.variant.name }}
 
+  # What publish attaches to a release. It has a job of its own so that a pull
+  # request shows it too.
+  release-files:
+    needs: crate
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.files.outputs.files }}
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      with:
+        pattern: '*-binary'
+        path: .ci-artifacts
+    - name: Collect release files
+      id: files
+      run: |
+        set -euo pipefail
+        # A single artifact is put straight into the path, and each of several
+        # into a directory of its own.
+        files="$(find .ci-artifacts -type f | sort)"
+        if [[ -z "${files}" ]]; then
+          echo "::error::no files for a release"
+          exit 1
+        fi
+        echo "${files}"
+        {
+          echo 'files<<EOF'
+          echo "${files}"
+          echo 'EOF'
+        } >> "$GITHUB_OUTPUT"
+
   publish:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs:
     - crate
     - botforge
+    - release-files
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -235,17 +266,6 @@ jobs:
              "additional-tags": ["latest"]}
             ]}
 
-    - name: Collect release files
-      if: steps.version.outputs.is_release == 'true'
-      id: release_files
-      run: |
-        set -euo pipefail
-        {
-          echo 'files<<EOF'
-          find .ci-artifacts -mindepth 2 -maxdepth 2 -type f | sort
-          echo 'EOF'
-        } >> "$GITHUB_OUTPUT"
-
     - name: Create GitHub Release and upload binaries
       if: steps.version.outputs.is_release == 'true'
       uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
@@ -254,4 +274,4 @@ jobs:
         name: v${{ steps.version.outputs.version }}
         target_commitish: ${{ github.sha }}
         fail_on_unmatched_files: true
-        files: ${{ steps.release_files.outputs.files }}
+        files: ${{ needs.release-files.outputs.files }}
