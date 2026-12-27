@@ -1,0 +1,49 @@
+name: yamllint
+
+# Lint every YAML in the repo against the committed `.yamllint` config.
+# Cheap (seconds), self-contained, no secrets — runs on every PR + push
+# to main so the indent-sequences style stays clean over time.
+
+on:
+  push:
+    branches:
+    - main
+    paths:
+    - '**/*.yaml'
+    - '**/*.yml'
+    - '.yamllint'
+    - '.github/yamllint-requirements.txt'
+    - '.github/workflows/yamllint.yml'
+  pull_request:
+    branches:
+    - main
+    paths:
+    - '**/*.yaml'
+    - '**/*.yml'
+    - '.yamllint'
+    - '.github/yamllint-requirements.txt'
+    - '.github/workflows/yamllint.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: '3.12'
+
+    # yamllint and its dependencies, each at one version and checked
+    # against its hashes.
+    - name: Install yamllint
+      run: pip install --require-hashes -r .github/yamllint-requirements.txt
+
+    - name: Run yamllint
+      run: yamllint --strict -f github .
